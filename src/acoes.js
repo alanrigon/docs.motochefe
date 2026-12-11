@@ -44,7 +44,7 @@ function weekRange(refMs, startDay) {
 }
 
 // ---------------- leitura do canal ----------------
-let cache = { key: '', at: 0, data: null };
+let cache = { key: '', at: 0, data: null, blank: 0 };
 
 /** Lê as mensagens do webhook desde `sinceMs` (inclusive alguns dias antes para pegar edições). */
 async function fetchWebhookMessages(channelId, sinceMs) {
@@ -61,6 +61,9 @@ async function fetchWebhookMessages(channelId, sinceMs) {
   }
   return out.filter((m) => m.webhook_id);
 }
+
+/** Mensagens de webhook que chegaram sem texto nenhum = bot sem "Message Content Intent". */
+const blankCount = (msgs) => msgs.filter((m) => !m.content && !(m.embeds || []).length && !(m.components || []).length).length;
 
 const ID_RE = /relatorio:(\d{15,22}):(novo|editado|historico|apagado)/i;
 
@@ -245,19 +248,25 @@ async function weekReport({ ref = Date.now(), fresh = false, onlyCore = true } =
   const { start, end } = weekRange(ref, startDay);
   const key = `${s.acoesChannelId}:${start}`;
   let reports;
+  let blank = 0;
   if (!fresh && cache.key === key && Date.now() - cache.at < CACHE_MS) {
     reports = cache.data;
+    blank = cache.blank;
   } else {
     // cópias postadas desde o início da semana (relatório sempre sai depois da ação) + folga
     const msgs = await fetchWebhookMessages(s.acoesChannelId, start - 1 * 86400000);
+    blank = blankCount(msgs);
     reports = collectReports(msgs).filter((r) => r.at >= start && r.at < end);
-    cache = { key, at: Date.now(), data: reports };
+    cache = { key, at: Date.now(), data: reports, blank };
   }
   const result = computeWeek(reports, db.getAcaoOverrides(reports.map((r) => r.id)), { onlyCore });
-  return { start, end, startDay, onlyCore, ...result };
+  const warning = blank
+    ? `${blank} mensagem(ns) do webhook chegaram sem conteúdo para o BOT CORE. Ligue "Message Content Intent" em discord.com/developers › seu app › Bot › Privileged Gateway Intents e clique em Atualizar.`
+    : null;
+  return { start, end, startDay, onlyCore, warning, ...result };
 }
 
-const clearCache = () => { cache = { key: '', at: 0, data: null }; };
+const clearCache = () => { cache = { key: '', at: 0, data: null, blank: 0 }; };
 
 function buildCSV(week) {
   const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;

@@ -1419,6 +1419,7 @@
         ${t.cancelled ? `<div class="stat"><b>${t.cancelled}</b><span>canceladas</span></div>` : ''}
         ${t.ignored ? `<div class="stat"><b>${t.ignored}</b><span>não contam</span></div>` : ''}
       </div>
+      ${d.warning ? `<div class="alert err">⚠️ ${esc(d.warning)}</div>` : ''}
       ${t.unknown && edit ? '<div class="alert warn small">❔ Alguns relatórios não deixam claro se a ação foi ganha ou perdida. Marque abaixo em ✅ ou ❌. Eles já contam como participação.</div>' : ''}
       <div class="card">
         <div class="tabs">
